@@ -1,0 +1,216 @@
+{% extends 'todo/base.html' %}
+
+{% block title %}Dashboard - Django Todo{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h3 mb-0">
+                <i class="fas fa-tachometer-alt me-2 text-primary"></i>
+                Dashboard
+            </h1>
+            <div>
+                <a href="{% url 'task-create' %}" class="btn btn-primary">
+                    <i class="fas fa-plus me-1"></i>Add Task
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Add Task -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-bolt me-2 text-warning"></i>Quick Add Task
+                </h5>
+                <div class="input-group">
+                    <input type="text" class="form-control" id="quick-task-input" placeholder="What needs to be done?">
+                    <button class="btn btn-primary" type="button" onclick="quickAddTask()">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-4">
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-tasks fa-2x mb-3"></i>
+                <div class="stat-number">{{ total_tasks }}</div>
+                <div>Total Tasks</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card success text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-check-circle fa-2x mb-3"></i>
+                <div class="stat-number">{{ completed_tasks }}</div>
+                <div>Completed</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card warning text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-clock fa-2x mb-3"></i>
+                <div class="stat-number">{{ pending_tasks }}</div>
+                <div>Pending</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 col-sm-6 mb-3">
+        <div class="card stat-card danger text-white">
+            <div class="card-body text-center">
+                <i class="fas fa-exclamation-triangle fa-2x mb-3"></i>
+                <div class="stat-number">{{ overdue_tasks }}</div>
+                <div>Overdue</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress Bar -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="fas fa-chart-line me-2 text-success"></i>
+                    Completion Progress
+                </h5>
+                <div class="progress mb-2" style="height: 20px;">
+                    <div class="progress-bar bg-success" role="progressbar" style="width: {{ completion_rate }}%">
+                        {{ completion_rate }}%
+                    </div>
+                </div>
+                <small class="text-muted">
+                    {{ completed_tasks }} of {{ total_tasks }} tasks completed
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Tasks and Upcoming -->
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2 text-primary"></i>Recent Tasks
+                </h5>
+                <a href="{% url 'task-list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body">
+                {% if recent_tasks %}
+                    {% for task in recent_tasks %}
+                    <div class="d-flex align-items-center mb-3 pb-3 border-bottom">
+                        <div class="form-check me-3">
+                            <input class="form-check-input" type="checkbox" 
+                                   {% if task.is_completed %}checked{% endif %}
+                                   onchange="toggleTaskStatus({{ task.pk }})">
+                        </div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-1 {% if task.is_completed %}text-decoration-line-through text-muted{% endif %}">
+                                {{ task.title }}
+                            </h6>
+                            <small class="text-muted">
+                                <span class="priority-indicator priority-{{ task.priority }}"></span>
+                                {{ task.get_priority_display }}
+                                {% if task.due_date %}
+                                    • Due: {{ task.due_date|date:"M j, Y" }}
+                                {% endif %}
+                                {% if task.category %}
+                                    • <i class="{{ task.category.icon }} me-1" style="color: {{ task.category.color }}"></i>{{ task.category.name }}
+                                {% endif %}
+                            </small>
+                        </div>
+                        <div>
+                            <span class="badge {{ task.status_class }}">{{ task.get_status_display }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-tasks fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">No tasks yet. Create your first task!</p>
+                        <a href="{% url 'task-create' %}" class="btn btn-primary">
+                            <i class="fas fa-plus me-1"></i>Add Task
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Upcoming Tasks -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-calendar-alt me-2 text-warning"></i>Upcoming Tasks
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if upcoming_tasks %}
+                    {% for task in upcoming_tasks %}
+                    <div class="d-flex align-items-center mb-2">
+                        <span class="priority-indicator priority-{{ task.priority }}"></span>
+                        <div class="flex-grow-1">
+                            <div class="fw-bold">{{ task.title|truncatechars:30 }}</div>
+                            <small class="text-muted">
+                                Due: {{ task.due_date|date:"M j" }}
+                                {% if task.is_overdue %}
+                                    <span class="text-danger">(Overdue)</span>
+                                {% endif %}
+                            </small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted text-center">No upcoming tasks</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Categories -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-folder me-2 text-info"></i>Categories
+                </h5>
+                <a href="{% url 'category-list' %}" class="btn btn-sm btn-outline-info">Manage</a>
+            </div>
+            <div class="card-body">
+                {% if categories %}
+                    {% for category in categories %}
+                    <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div class="d-flex align-items-center">
+                            <i class="{{ category.icon }} me-2" style="color: {{ category.color }}"></i>
+                            <span>{{ category.name }}</span>
+                        </div>
+                        <span class="badge bg-light text-dark">{{ category.task_count }}</span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted text-center">No categories yet</p>
+                    <div class="text-center">
+                        <a href="{% url 'category-create' %}" class="btn btn-sm btn-outline-info">
+                            <i class="fas fa-plus me-1"></i>Add Category
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

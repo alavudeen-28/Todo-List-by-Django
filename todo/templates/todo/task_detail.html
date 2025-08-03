@@ -1,0 +1,246 @@
+{% extends 'todo/base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}{{ task.title }} - Django Todo{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">
+                    <i class="fas fa-eye me-2 text-primary"></i>
+                    Task Details
+                </h4>
+                <div>
+                    <a href="{% url 'task-update' task.pk %}" class="btn btn-sm btn-warning">
+                        <i class="fas fa-edit me-1"></i>Edit
+                    </a>
+                    <a href="{% url 'task-delete' task.pk %}" class="btn btn-sm btn-danger">
+                        <i class="fas fa-trash me-1"></i>Delete
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Task Header -->
+                <div class="d-flex align-items-center mb-4">
+                    <div class="form-check me-3">
+                        <input class="form-check-input" type="checkbox" 
+                               {% if task.is_completed %}checked{% endif %}
+                               onchange="toggleTaskStatus({{ task.pk }})">
+                    </div>
+                    <div class="flex-grow-1">
+                        <h2 class="{% if task.is_completed %}text-decoration-line-through text-muted{% endif %}">
+                            {{ task.title }}
+                        </h2>
+                    </div>
+                </div>
+                
+                <!-- Task Meta Information -->
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <strong>Priority:</strong>
+                            <span class="priority-indicator priority-{{ task.priority }}"></span>
+                            <span class="{{ task.priority_class }}">{{ task.get_priority_display }}</span>
+                        </div>
+                        <div class="mb-3">
+                            <strong>Status:</strong>
+                            <span class="badge {{ task.status_class }}">{{ task.get_status_display }}</span>
+                        </div>
+                        {% if task.category %}
+                        <div class="mb-3">
+                            <strong>Category:</strong>
+                            <i class="{{ task.category.icon }} me-1" style="color: {{ task.category.color }}"></i>
+                            {{ task.category.name }}
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <strong>Created:</strong>
+                            {{ task.created_at|date:"M j, Y g:i A" }}
+                        </div>
+                        {% if task.due_date %}
+                        <div class="mb-3">
+                            <strong>Due Date:</strong>
+                            <span class="{% if task.is_overdue %}text-danger fw-bold{% endif %}">
+                                {{ task.due_date|date:"M j, Y g:i A" }}
+                                {% if task.is_overdue %}
+                                    <i class="fas fa-exclamation-triangle text-danger ms-1"></i>
+                                    (Overdue)
+                                {% endif %}
+                            </span>
+                        </div>
+                        {% endif %}
+                        {% if task.completed_at %}
+                        <div class="mb-3">
+                            <strong>Completed:</strong>
+                            <span class="text-success">{{ task.completed_at|date:"M j, Y g:i A" }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <!-- Description -->
+                {% if task.description %}
+                <div class="mb-4">
+                    <h5>Description</h5>
+                    <div class="bg-light p-3 rounded">
+                        {{ task.description|linebreaks }}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <!-- Tags -->
+                {% if task.tags %}
+                <div class="mb-4">
+                    <h5>Tags</h5>
+                    <span class="badge bg-primary me-1">#{{ task.tags }}</span>
+                </div>
+                {% endif %}
+                
+                <!-- Estimated Duration -->
+                {% if task.estimated_duration %}
+                <div class="mb-4">
+                    <h5>Estimated Duration</h5>
+                    <p>{{ task.estimated_duration }} minutes</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Comments Section -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-comments me-2"></i>
+                    Comments ({{ comments.count }})
+                </h5>
+            </div>
+            <div class="card-body">
+                <!-- Add Comment Form -->
+                <form method="post" class="mb-4">
+                    {% csrf_token %}
+                    {% crispy comment_form %}
+                </form>
+                
+                <!-- Comments List -->
+                {% for comment in comments %}
+                <div class="d-flex mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}">
+                    <div class="flex-shrink-0 me-3">
+                        <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                            {{ comment.user.first_name|first|default:comment.user.username|first|upper }}
+                        </div>
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong>{{ comment.user.get_full_name|default:comment.user.username }}</strong>
+                            <small class="text-muted">{{ comment.created_at|timesince }} ago</small>
+                        </div>
+                        <p class="mb-0">{{ comment.content|linebreaks }}</p>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center py-4">
+                    <i class="fas fa-comments fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">No comments yet. Be the first to comment!</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Sidebar -->
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Quick Actions
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button class="btn btn-outline-primary" onclick="toggleTaskStatus({{ task.pk }})">
+                        <i class="fas fa-{% if task.is_completed %}undo{% else %}check{% endif %} me-1"></i>
+                        Mark as {% if task.is_completed %}Pending{% else %}Complete{% endif %}
+                    </button>
+                    <a href="{% url 'task-update' task.pk %}" class="btn btn-outline-warning">
+                        <i class="fas fa-edit me-1"></i>Edit Task
+                    </a>
+                    <a href="{% url 'task-list' %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-1"></i>Back to Tasks
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Task Timeline -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-history me-2"></i>
+                    Timeline
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-marker bg-primary"></div>
+                        <div class="timeline-content">
+                            <small class="text-muted">{{ task.created_at|date:"M j, Y g:i A" }}</small>
+                            <p class="mb-0">Task created</p>
+                        </div>
+                    </div>
+                    {% if task.completed_at %}
+                    <div class="timeline-item">
+                        <div class="timeline-marker bg-success"></div>
+                        <div class="timeline-content">
+                            <small class="text-muted">{{ task.completed_at|date:"M j, Y g:i A" }}</small>
+                            <p class="mb-0">Task completed</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.timeline::before {
+    content: '';
+    position: absolute;
+    left: 15px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #dee2e6;
+}
+
+.timeline-item {
+    position: relative;
+    margin-bottom: 20px;
+}
+
+.timeline-marker {
+    position: absolute;
+    left: -23px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 2px #dee2e6;
+}
+
+.timeline-content {
+    margin-left: 10px;
+}
+</style>
+{% endblock %}
